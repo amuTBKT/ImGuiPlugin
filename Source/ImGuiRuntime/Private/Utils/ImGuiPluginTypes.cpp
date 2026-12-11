@@ -33,7 +33,7 @@ namespace FImGui
 	DEFINE_PRIVATE_ACCESS(FSlateColor, ColorTableId);
 	DEFINE_PRIVATE_ACCESS(FSlateColor, SpecifiedColor);
 
-	ImVec4 GetSlateColorVec4(const FSlateColor& Color, const FImGuiTickContext* TickContext)
+	ImVec4 GetSlateColorVec4(const FImGuiTickContext* TickContext, const FSlateColor& Color)
 	{
 		switch (PrivateAccess::ColorUseRule(Color))
 		{
@@ -50,7 +50,7 @@ namespace FImGui
 			return BitCast<ImVec4>((*TickContext->SlateColorsVec4)[(uint32)PrivateAccess::ColorTableId(Color)]);
 		}
 	}
-	ImU32 GetSlateColorU32(const FSlateColor& Color, const FImGuiTickContext* TickContext)
+	ImU32 GetSlateColorU32(const FImGuiTickContext* TickContext, const FSlateColor& Color)
 	{
 		switch (PrivateAccess::ColorUseRule(Color))
 		{
@@ -189,11 +189,11 @@ namespace FImGui
 		uint32 ImageColor;
 		if (Tint.IsSet())
 		{
-			ImageColor = ImGui::GetColorU32(GetSlateColorVec4(Brush.TintColor, TickContext) * Tint.GetValue());
+			ImageColor = ImGui::GetColorU32(GetSlateColorVec4(TickContext, Brush.TintColor) * Tint.GetValue());
 		}
 		else
 		{
-			ImageColor = ImGui::GetColorU32(GetSlateColorU32(Brush.TintColor, TickContext));
+			ImageColor = ImGui::GetColorU32(GetSlateColorU32(TickContext, Brush.TintColor));
 		}
 
 		ImDrawList* DrawList = ImGui::GetWindowDrawList();
@@ -281,16 +281,35 @@ namespace FImGui
 							BottomMarginY = TopMarginY;
 						}
 
+						ImVec2 Position = RectMin;
+						ImVec2 EndPos = RectMax;
+						LeftMarginX += Position.x;
+						RightMarginX += Position.x;
+						TopMarginY += Position.y;
+						BottomMarginY += Position.y;
+
+						StartUV *= Tiling;
+						EndUV *= Tiling;
+						LeftMarginU *= Tiling.x;
+						TopMarginV *= Tiling.y;
+						RightMarginU *= Tiling.x;
+						BottomMarginV *= Tiling.y;
+
+						const bool bPushTextureId = DrawList->_CmdHeader.TexRef != Image.Id;
+						if (bPushTextureId)
+						{
+							DrawList->PushTexture(Image.Id);
+						}
+
 						// TODO: disable rounding when using margin, too much effort to support that :(
 						bUniformRounding = true;
 						Rounding.x = 0.f;
 						if (bUniformRounding && Rounding.x == 0)
 						{
-							DrawList->PushTexture(Image.Id);
-
 							DrawList->PrimReserve(54, 16);
 							auto IndexStart = DrawList->_VtxCurrentIdx;
 
+							// top
 							DrawList->PrimWriteIdx(IndexStart + 0);
 							DrawList->PrimWriteIdx(IndexStart + 1);
 							DrawList->PrimWriteIdx(IndexStart + 2);
@@ -312,7 +331,7 @@ namespace FImGui
 							DrawList->PrimWriteIdx(IndexStart + 5);
 							DrawList->PrimWriteIdx(IndexStart + 7);
 
-							// Middle
+							// middle
 							DrawList->PrimWriteIdx(IndexStart + 1);
 							DrawList->PrimWriteIdx(IndexStart + 8);
 							DrawList->PrimWriteIdx(IndexStart + 3);
@@ -334,7 +353,7 @@ namespace FImGui
 							DrawList->PrimWriteIdx(IndexStart + 10);
 							DrawList->PrimWriteIdx(IndexStart + 11);
 
-							// Bottom
+							// bottom
 							DrawList->PrimWriteIdx(IndexStart + 8);
 							DrawList->PrimWriteIdx(IndexStart + 12);
 							DrawList->PrimWriteIdx(IndexStart + 9);
@@ -356,35 +375,32 @@ namespace FImGui
 							DrawList->PrimWriteIdx(IndexStart + 14);
 							DrawList->PrimWriteIdx(IndexStart + 15);
 
-							ImVec2 Position = RectMin;
-							ImVec2 EndPos = RectMax;
-							LeftMarginX += Position.x;
-							RightMarginX += Position.x;
-							TopMarginY += Position.y;
-							BottomMarginY += Position.y;
+							DrawList->PrimWriteVtx(Position, StartUV, ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(Position.x, TopMarginY), ImVec2(StartUV.x, TopMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, Position.y), ImVec2(LeftMarginU, StartUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, TopMarginY), ImVec2(LeftMarginU, TopMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(RightMarginX, Position.y), ImVec2(RightMarginU, StartUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(RightMarginX, TopMarginY), ImVec2(RightMarginU, TopMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(EndPos.x, Position.y), ImVec2(EndUV.x, StartUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(EndPos.x, TopMarginY), ImVec2(EndUV.x, TopMarginV), ImageColor);
 
-							DrawList->PrimWriteVtx(Position, StartUV * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(Position.x, TopMarginY), ImVec2(StartUV.x, TopMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, Position.y), ImVec2(LeftMarginU, StartUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, TopMarginY), ImVec2(LeftMarginU, TopMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(RightMarginX, Position.y), ImVec2(RightMarginU, StartUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(RightMarginX, TopMarginY), ImVec2(RightMarginU, TopMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(EndPos.x, Position.y), ImVec2(EndUV.x, StartUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(EndPos.x, TopMarginY), ImVec2(EndUV.x, TopMarginV) * Tiling, ImageColor);
-
-							DrawList->PrimWriteVtx(ImVec2(Position.x, BottomMarginY), ImVec2(StartUV.x, BottomMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, BottomMarginY), ImVec2(LeftMarginU, BottomMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(RightMarginX, BottomMarginY), ImVec2(RightMarginU, BottomMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(EndPos.x, BottomMarginY), ImVec2(EndUV.x, BottomMarginV) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(Position.x, EndPos.y), ImVec2(StartUV.x, EndUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, EndPos.y), ImVec2(LeftMarginU, EndUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(RightMarginX, EndPos.y), ImVec2(RightMarginU, EndUV.y) * Tiling, ImageColor);
-							DrawList->PrimWriteVtx(ImVec2(EndPos.x, EndPos.y), EndUV * Tiling, ImageColor);
-
-							DrawList->PopTexture();
+							DrawList->PrimWriteVtx(ImVec2(Position.x, BottomMarginY), ImVec2(StartUV.x, BottomMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, BottomMarginY), ImVec2(LeftMarginU, BottomMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(RightMarginX, BottomMarginY), ImVec2(RightMarginU, BottomMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(EndPos.x, BottomMarginY), ImVec2(EndUV.x, BottomMarginV), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(Position.x, EndPos.y), ImVec2(StartUV.x, EndUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(LeftMarginX, EndPos.y), ImVec2(LeftMarginU, EndUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(RightMarginX, EndPos.y), ImVec2(RightMarginU, EndUV.y), ImageColor);
+							DrawList->PrimWriteVtx(ImVec2(EndPos.x, EndPos.y), EndUV, ImageColor);
 						}
 						else
 						{
+
+						}
+
+						if (bPushTextureId)
+						{
+							DrawList->PopTexture();
 						}
 					}
 					else
@@ -408,14 +424,7 @@ namespace FImGui
 
 						if (bUniformRounding)
 						{
-							if (Rounding.x > 0.f)
-							{
-								DrawList->AddImageRounded(Image.Id, RectMin, RectMax, StartUV * Tiling, EndUV * Tiling, ImageColor, Rounding.x);
-							}
-							else
-							{
-								DrawList->AddImage(Image.Id, RectMin, RectMax, StartUV * Tiling, EndUV * Tiling, ImageColor);
-							}
+							DrawList->AddImageRounded(Image.Id, RectMin, RectMax, StartUV * Tiling, EndUV * Tiling, ImageColor, Rounding.x);
 						}
 						else
 						{
@@ -521,12 +530,16 @@ namespace FImGui
 					TopMarginY += Position.y;
 					BottomMarginY += Position.y;
 
-					DrawList->PushTexture(Image.Id);
+					const bool bPushTextureId = DrawList->_CmdHeader.TexRef != Image.Id;
+					if (bPushTextureId)
+					{
+						DrawList->PushTexture(Image.Id);
+					}
 
 					DrawList->PrimReserve(48, 32);
 					auto IndexStart = DrawList->_VtxCurrentIdx;
 
-					// Top
+					// top
 					DrawList->PrimWriteIdx(IndexStart + 0);
 					DrawList->PrimWriteIdx(IndexStart + 1);
 					DrawList->PrimWriteIdx(IndexStart + 2);
@@ -548,7 +561,7 @@ namespace FImGui
 					DrawList->PrimWriteIdx(IndexStart + 9);
 					DrawList->PrimWriteIdx(IndexStart + 11);
 
-					// Middle
+					// middle
 					DrawList->PrimWriteIdx(IndexStart + 12);
 					DrawList->PrimWriteIdx(IndexStart + 13);
 					DrawList->PrimWriteIdx(IndexStart + 14);
@@ -563,7 +576,7 @@ namespace FImGui
 					DrawList->PrimWriteIdx(IndexStart + 17);
 					DrawList->PrimWriteIdx(IndexStart + 19);
 
-					// Bottom
+					// bottom
 					DrawList->PrimWriteIdx(IndexStart + 20);
 					DrawList->PrimWriteIdx(IndexStart + 21);
 					DrawList->PrimWriteIdx(IndexStart + 22);
@@ -625,7 +638,10 @@ namespace FImGui
 					DrawList->PrimWriteVtx(ImVec2(EndPos.x, BottomMarginY), ImVec2(EndUV.x, BottomMarginV), ImageColor);
 					DrawList->PrimWriteVtx(ImVec2(EndPos.x, EndPos.y), EndUV, ImageColor);
 
-					DrawList->PopTexture();
+					if (bPushTextureId)
+					{
+						DrawList->PopTexture();
+					}
 				}
 				else
 				{
@@ -638,7 +654,7 @@ namespace FImGui
 
 		if (Brush.GetDrawType() == ESlateBrushDrawType::RoundedBox && Brush.OutlineSettings.Width > 0.f)
 		{
-			ImU32 Color = BorderColor.IsSet() ? BorderColor.GetValue() : ImGui::GetColorU32(GetSlateColorU32(Brush.OutlineSettings.Color, TickContext));
+			ImU32 Color = BorderColor.IsSet() ? BorderColor.GetValue() : ImGui::GetColorU32(GetSlateColorU32(TickContext, Brush.OutlineSettings.Color));
 			if (bUniformRounding)
 			{
 				DrawList->AddRect(RectMin, RectMax, Color, Rounding.x, Brush.OutlineSettings.Width);
@@ -655,6 +671,11 @@ namespace FImGui
 		}
 	}
 
+	bool IsItemActive(ImGuiID ItemId)
+	{
+		ImGuiContext& g = *ImGui::GetCurrentContext();
+		return g.ActiveId && g.ActiveId == ItemId;
+	}
 	bool IsItemHighlighted(ImGuiID ItemId)
 	{
 		ImGuiContext& g = *ImGui::GetCurrentContext();
@@ -737,7 +758,7 @@ namespace FImGui
 		LabelRect.Max -= bActive ? ImVec2(ButtonStyle.PressedPadding.Right, ButtonStyle.PressedPadding.Bottom) : ImVec2(ButtonStyle.NormalPadding.Right, ButtonStyle.NormalPadding.Bottom);
 
 		const FSlateColor& ForegroundColor = bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground);
-		ImGui::PushStyleColor(ImGuiCol_Text, GetSlateColorVec4(ForegroundColor, TickContext));
+		ImGui::PushStyleColor(ImGuiCol_Text, GetSlateColorVec4(TickContext, ForegroundColor));
 		ImGui::RenderTextClipped(LabelRect.Min, LabelRect.Max, Label, LabelEnd, &LabelSize, ImGui::GetStyle().ButtonTextAlign, &LabelRect);
 		ImGui::PopStyleColor();
 
@@ -772,7 +793,7 @@ namespace FImGui
 		CursorPos.y = ImFloor(CursorPos.y);
 
 		const FSlateColor& ForegroundColor = bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground);
-		ImGui::GetWindowDrawList()->AddImage(Image.Id, CursorPos, CursorPos + Image.Size, Image.UV0, Image.UV1, ImGui::GetColorU32(GetSlateColorU32(ForegroundColor, TickContext)));
+		ImGui::GetWindowDrawList()->AddImage(Image.Id, CursorPos, CursorPos + Image.Size, Image.UV0, Image.UV1, ImGui::GetColorU32(GetSlateColorU32(TickContext, ForegroundColor)));
 
 		return bPressed;
 	}
@@ -837,17 +858,17 @@ namespace FImGui
 		if (bUndeterminedState)
 		{
 			CheckedBrush = bActive ? &CheckBoxStyle.UndeterminedPressedImage : (bHovered ? &CheckBoxStyle.UndeterminedHoveredImage : &CheckBoxStyle.UndeterminedImage);
-			ForegroundColor = GetSlateColorVec4(bActive ? CheckBoxStyle.UndeterminedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor), TickContext);
+			ForegroundColor = GetSlateColorVec4(TickContext, bActive ? CheckBoxStyle.UndeterminedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor));
 		}
 		else if (bChecked)
 		{
 			CheckedBrush = bActive ? &CheckBoxStyle.CheckedPressedImage : (bHovered ? &CheckBoxStyle.CheckedHoveredImage : &CheckBoxStyle.CheckedImage);
-			ForegroundColor = GetSlateColorVec4(bActive ? CheckBoxStyle.CheckedPressedForeground : (bHovered ? CheckBoxStyle.CheckedHoveredForeground : CheckBoxStyle.CheckedForeground), TickContext);
+			ForegroundColor = GetSlateColorVec4(TickContext, bActive ? CheckBoxStyle.CheckedPressedForeground : (bHovered ? CheckBoxStyle.CheckedHoveredForeground : CheckBoxStyle.CheckedForeground));
 		}
 		else
 		{
 			CheckedBrush = bActive ? &CheckBoxStyle.UncheckedPressedImage : (bHovered ? &CheckBoxStyle.UncheckedHoveredImage : &CheckBoxStyle.UncheckedImage);
-			ForegroundColor = GetSlateColorVec4(bActive ? CheckBoxStyle.PressedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor), TickContext);
+			ForegroundColor = GetSlateColorVec4(TickContext, bActive ? CheckBoxStyle.PressedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor));
 		}
 
 		if (CheckBoxStyle.CheckBoxType == ESlateCheckBoxType::CheckBox)
@@ -922,12 +943,12 @@ namespace FImGui
 		if (bChecked)
 		{
 			CheckedBrush = bActive ? &CheckBoxStyle.CheckedPressedImage : (bHovered ? &CheckBoxStyle.CheckedHoveredImage : &CheckBoxStyle.CheckedImage);
-			ForegroundColor = GetSlateColorVec4(bActive ? CheckBoxStyle.CheckedPressedForeground : (bHovered ? CheckBoxStyle.CheckedHoveredForeground : CheckBoxStyle.CheckedForeground), TickContext);
+			ForegroundColor = GetSlateColorVec4(TickContext, bActive ? CheckBoxStyle.CheckedPressedForeground : (bHovered ? CheckBoxStyle.CheckedHoveredForeground : CheckBoxStyle.CheckedForeground));
 		}
 		else
 		{
 			CheckedBrush = bActive ? &CheckBoxStyle.UncheckedPressedImage : (bHovered ? &CheckBoxStyle.UncheckedHoveredImage : &CheckBoxStyle.UncheckedImage);
-			ForegroundColor = GetSlateColorVec4(bActive ? CheckBoxStyle.PressedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor), TickContext);
+			ForegroundColor = GetSlateColorVec4(TickContext, bActive ? CheckBoxStyle.PressedForeground : (bHovered ? CheckBoxStyle.HoveredForeground : CheckBoxStyle.ForegroundColor));
 		}
 
 		DrawSlateBrush(TickContext, *CheckedBrush, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), {}, IsItemHighlighted() ? ImGui::GetColorU32(ImGuiCol_NavCursor) : TOptional<ImU32>{});
@@ -966,7 +987,7 @@ namespace FImGui
 		const FSlateBrush* Brush = bActive ? &ButtonStyle.Pressed : (bHovered ? &ButtonStyle.Hovered : &ButtonStyle.Normal);
 		DrawSlateBrush(TickContext, *Brush, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), {}, IsItemHighlighted() ? ImGui::GetColorU32(ImGuiCol_NavCursor) : TOptional<ImU32>{});
 
-		const ImVec4 ForegroundColor = GetSlateColorVec4(bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground), TickContext);
+		const ImVec4 ForegroundColor = GetSlateColorVec4(TickContext, bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground));
 
 		ImRect LabelRect = { ImGui::GetItemRectMin() + ImVec2(ComboButtonStyle.ContentPadding.Left, ComboButtonStyle.ContentPadding.Top), ImGui::GetItemRectMax() - ImVec2(ComboButtonStyle.ContentPadding.Right + DownImageSizeWithPadding.x, ComboButtonStyle.ContentPadding.Bottom) };
 		LabelRect.Min += bActive ? ImVec2(ButtonStyle.PressedPadding.Left, ButtonStyle.PressedPadding.Top) : ImVec2(ButtonStyle.NormalPadding.Left, ButtonStyle.NormalPadding.Top);
@@ -1012,7 +1033,7 @@ namespace FImGui
 		const FSlateBrush* Brush = bActive ? &ButtonStyle.Pressed : (bHovered ? &ButtonStyle.Hovered : &ButtonStyle.Normal);
 		DrawSlateBrush(TickContext, *Brush, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), {}, IsItemHighlighted() ? ImGui::GetColorU32(ImGuiCol_NavCursor) : TOptional<ImU32>{});
 
-		const ImVec4 ForegroundColor = GetSlateColorVec4(bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground), TickContext);
+		const ImVec4 ForegroundColor = GetSlateColorVec4(TickContext, bActive ? ButtonStyle.PressedForeground : (bHovered ? ButtonStyle.HoveredForeground : ButtonStyle.NormalForeground));
 
 		ImVec2 CursorPos = ImGui::GetItemRectMin() + ImVec2(ComboButtonStyle.ContentPadding.Left + ButtonStyle.NormalPadding.Left, 0.f);
 		CursorPos.y = (ImGui::GetItemRectMax() + ImGui::GetItemRectMin()).y * 0.5f - Image.Size.y * 0.5f;
@@ -1083,9 +1104,13 @@ namespace FImGui
 	{
 		FImGuiTickScope Scope{ TickContext };
 
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetColorU32(ImGuiCol_Text, IsItemActive(ImGui::GetID(Label)) ? 1.f : 0.75f));
+
 		PushInputTextStyling(TickContext);
 		bool bTextChanged = Hint ? ImGui::InputTextWithHint(Label, Hint, Buffer, BufferSize, Flags, Callback, UserData) : ImGui::InputText(Label, Buffer, BufferSize, Flags, Callback, UserData);
 		PopInputTextStyling(TickContext);
+
+		ImGui::PopStyleColor();
 
 		return bTextChanged;
 	}
@@ -1160,8 +1185,8 @@ namespace FImGui
 			const FSlateBrush* BackgroundBrush = bActive ? &SearchBoxStyle.TextBoxStyle.BackgroundImageFocused : (bInputTextHovered ? &SearchBoxStyle.TextBoxStyle.BackgroundImageHovered : &SearchBoxStyle.TextBoxStyle.BackgroundImageNormal);
 			DrawSlateBrush(TickContext, *BackgroundBrush, ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + ImVec2(ItemWidth, CurrLineHeight), {}, IsItemHighlighted(InputTextId) ? ImGui::GetColorU32(ImGuiCol_NavCursor) : TOptional<ImU32>{});
 
-			uint32 FocusedForegroundColor = GetSlateColorU32(SearchBoxStyle.TextBoxStyle.FocusedForegroundColor, TickContext);
-			uint32 NormalForegroundColor = GetSlateColorU32(SearchBoxStyle.TextBoxStyle.ForegroundColor, TickContext);
+			uint32 FocusedForegroundColor = GetSlateColorU32(TickContext, SearchBoxStyle.TextBoxStyle.FocusedForegroundColor);
+			uint32 NormalForegroundColor = GetSlateColorU32(TickContext, SearchBoxStyle.TextBoxStyle.ForegroundColor);
 
 			bool bClearText = false;
 			{
@@ -1192,7 +1217,7 @@ namespace FImGui
 				ImRect ImageRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
 
 				ImVec2 ImagePos(ImCeil(ImageRect.Min.x), ImCeil(ImageRect.Min.y));
-				DrawSlateBrush(TickContext, *ImageBrush, ImagePos, ImagePos + ImageRect.GetSize(), GetSlateColorVec4(ImageTint, TickContext));
+				DrawSlateBrush(TickContext, *ImageBrush, ImagePos, ImagePos + ImageRect.GetSize(), GetSlateColorVec4(TickContext, ImageTint));
 			}
 			ImGui::SameLine();
 			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + SearchBoxStyle.ImagePadding.Right + SearchBoxStyle.TextBoxStyle.Padding.Left);
@@ -1467,10 +1492,21 @@ namespace FImGui
 		return SpinBoxT(TickContext, Label, ImGuiDataType_Double, &v, SpinBoxStyle, v_speed, &v_min, &v_max, format, flags);
 	}
 
-	bool InputFloat(FImGuiTickContext* TickContext, const char* label, float* v, const char* format, ImGuiInputTextFlags flags)
+	bool InputInt(FImGuiTickContext* TickContext, const char* label, int8* v, ImGuiInputTextFlags flags)
 	{
 		PushInputTextStyling(TickContext);
-		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_Float, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
+		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%02X" : "%d";
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_S8, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		PopInputTextStyling(TickContext);
+		return bValueChanged;
+	}
+	bool InputInt(FImGuiTickContext* TickContext, const char* label, int16* v, ImGuiInputTextFlags flags)
+	{
+		PushInputTextStyling(TickContext);
+		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
+		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%04X" : "%d";
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_S16, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
 		PopInputTextStyling(TickContext);
 		return bValueChanged;
 	}
@@ -1480,6 +1516,40 @@ namespace FImGui
 		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
 		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%08X" : "%d";
 		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_S32, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		PopInputTextStyling(TickContext);
+		return bValueChanged;
+	}
+	bool InputInt(FImGuiTickContext* TickContext, const char* label, uint8* v, ImGuiInputTextFlags flags)
+	{
+		PushInputTextStyling(TickContext);
+		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
+		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%02X" : "%d";
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_U8, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		PopInputTextStyling(TickContext);
+		return bValueChanged;
+	}
+	bool InputInt(FImGuiTickContext* TickContext, const char* label, uint16* v, ImGuiInputTextFlags flags)
+	{
+		PushInputTextStyling(TickContext);
+		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
+		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%04X" : "%d";
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_U16, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		PopInputTextStyling(TickContext);
+		return bValueChanged;
+	}
+	bool InputInt(FImGuiTickContext* TickContext, const char* label, uint32* v, ImGuiInputTextFlags flags)
+	{
+		PushInputTextStyling(TickContext);
+		// Hexadecimal input provided as a convenience but the flag name is awkward. Typically you'd use InputText() to parse your own data, if you want to handle prefixes.
+		const char* format = (flags & ImGuiInputTextFlags_CharsHexadecimal) ? "%08X" : "%d";
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_U32, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
+		PopInputTextStyling(TickContext);
+		return bValueChanged;
+	}
+	bool InputFloat(FImGuiTickContext* TickContext, const char* label, float* v, const char* format, ImGuiInputTextFlags flags)
+	{
+		PushInputTextStyling(TickContext);
+		bool bValueChanged = ImGui::InputScalar(label, ImGuiDataType_Float, (void*)v, /*step=*/nullptr, /*step_fast=*/nullptr, format, flags);
 		PopInputTextStyling(TickContext);
 		return bValueChanged;
 	}
@@ -1499,6 +1569,7 @@ namespace FImGui
 		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.f, 1.f));
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+		ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.f, 0.5f));
 		ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, bDrawBorder ? 1.f : 0.f);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, BackgroundColor);
 		ImGui::PushStyleColor(ImGuiCol_PopupBg, BackgroundColor);
@@ -1507,11 +1578,12 @@ namespace FImGui
 	void PopComboListViewDropdownStyle(FImGuiTickContext* TickContext)
 	{
 		ImGui::PopStyleColor(3);
-		ImGui::PopStyleVar(4);
+		ImGui::PopStyleVar(5);
 	}
 	void BeginComboListViewDropdownBody(FImGuiTickContext* TickContext)
 	{
 		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2());
+		ImGui::PushStyleColor(ImGuiCol_Text, 0xFFFFFFFF);
 		ImGui::PushStyleColor(ImGuiCol_Header, FImGui::GetSlateColorVec4(TickContext, EStyleColor::SelectInactive));
 		ImGui::PushStyleColor(ImGuiCol_HeaderActive, FImGui::GetSlateColorVec4(TickContext, EStyleColor::Primary));
 		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, FImGui::GetSlateColorVec4(TickContext, EStyleColor::Primary));
@@ -1523,7 +1595,7 @@ namespace FImGui
 	void EndComboListViewDropdownBody(FImGuiTickContext* TickContext)
 	{
 		ImGui::PopStyleVar();
-		ImGui::PopStyleColor(4);
+		ImGui::PopStyleColor(5);
 
 		// account for selectable half space padding
 		ImGui::Dummy(ImVec2(0.f, 1.f));

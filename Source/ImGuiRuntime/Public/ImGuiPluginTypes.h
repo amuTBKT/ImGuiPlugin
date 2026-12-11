@@ -286,6 +286,7 @@ struct FImGuiImageBindingParams
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
+struct FSlateColor;
 struct FButtonStyle;
 struct FSpinBoxStyle;
 struct FCheckBoxStyle;
@@ -312,12 +313,27 @@ namespace FImGui
 	{
 		return (*TickContext->SlateColorsU32)[static_cast<int32>(StyleColor)];
 	}
+	IMGUIRUNTIME_API ImVec4 GetSlateColorVec4(const FImGuiTickContext* TickContext, const FSlateColor& SlateColor);
+	IMGUIRUNTIME_API ImU32 GetSlateColorU32(const FImGuiTickContext* TickContext, const FSlateColor& SlateColor);
 
 	// ImGui::SameLine but manages offset from current cursor position
 	FORCEINLINE void SameLine(float OffsetX = 0.f)
 	{
 		ImGui::SameLine();
 		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + OffsetX);
+	}
+
+	FORCEINLINE void OffsetCursorX(float Offset)
+	{
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Offset);
+	}
+	FORCEINLINE void OffsetCursorY(float Offset)
+	{
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + Offset);
+	}
+	FORCEINLINE void OffsetCursor(ImVec2 Offset)
+	{
+		ImGui::SetCursorPos(ImGui::GetCursorPos() + Offset);
 	}
 
 	// ImGui::SeparatorText with Slate styling
@@ -608,8 +624,13 @@ namespace FImGui
 	IMGUIRUNTIME_API bool SpinBox(FImGuiTickContext* TickContext, const char* Label, float& v, const FSpinBoxStyle& SpinBoxStyle, float v_speed = 1.f, float v_min = 0.f, float v_max = 0.f, const char* format = "%.3f", ImGuiSliderFlags flags = ImGuiSliderFlags_ClampOnInput);
 	IMGUIRUNTIME_API bool SpinBox(FImGuiTickContext* TickContext, const char* Label, double& v, const FSpinBoxStyle& SpinBoxStyle, double v_speed = 1.0, double v_min = 0.0, double v_max = 0.0, const char* format = "%.6f", ImGuiSliderFlags flags = ImGuiSliderFlags_ClampOnInput);
 
-	IMGUIRUNTIME_API bool InputFloat(FImGuiTickContext* TickContext, const char* label, float* v, const char* format = "%.3f", ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, int8* v, ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, int16* v, ImGuiInputTextFlags flags = 0);
 	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, int32* v, ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, uint8* v, ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, uint16* v, ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputInt(FImGuiTickContext* TickContext, const char* label, uint32* v, ImGuiInputTextFlags flags = 0);
+	IMGUIRUNTIME_API bool InputFloat(FImGuiTickContext* TickContext, const char* label, float* v, const char* format = "%.3f", ImGuiInputTextFlags flags = 0);
 	IMGUIRUNTIME_API bool InputDouble(FImGuiTickContext* TickContext, const char* label, double* v, const char* format = "%.6f", ImGuiInputTextFlags flags = 0);
 
 	FORCEINLINE bool BeginCombo(FImGuiTickContext* TickContext, const char* Label, const char* PreviewText, const FComboButtonStyle& ComboButtonStyle)
@@ -677,6 +698,15 @@ namespace FImGui
 	{
 		return GetSlateColorU32(FImGui::GetCurrentTickContext(), StyleColor);
 	}
+	FORCEINLINE ImVec4 GetSlateColorVec4(const FSlateColor& SlateColor)
+	{
+		return GetSlateColorVec4(FImGui::GetCurrentTickContext(), SlateColor);
+	}
+	FORCEINLINE ImU32 GetSlateColorU32(const FSlateColor& SlateColor)
+	{
+		return GetSlateColorU32(FImGui::GetCurrentTickContext(), SlateColor);
+	}
+
 	FORCEINLINE bool Button(const char* Label, const FButtonStyle& ButtonStyle, const ImVec4& ContentPadding)
 	{
 		return Button(FImGui::GetCurrentTickContext(), Label, ButtonStyle, ContentPadding);
@@ -741,13 +771,33 @@ namespace FImGui
 		return SpinBox(FImGui::GetCurrentTickContext(), Label, v, SpinBoxStyle, v_speed, v_min, v_max, format, flags);
 	}
 
-	FORCEINLINE bool InputFloat(const char* label, float* v, const char* format = "%.3f", ImGuiInputTextFlags flags = 0)
+	FORCEINLINE bool InputInt(const char* label, int8* v, ImGuiInputTextFlags flags = 0)
 	{
-		return InputFloat(FImGui::GetCurrentTickContext(), label, v, format, flags);
+		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
+	}
+	FORCEINLINE bool InputInt(const char* label, int16* v, ImGuiInputTextFlags flags = 0)
+	{
+		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
 	}
 	FORCEINLINE bool InputInt(const char* label, int32* v, ImGuiInputTextFlags flags = 0)
 	{
 		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
+	}
+	FORCEINLINE bool InputInt(const char* label, uint8* v, ImGuiInputTextFlags flags = 0)
+	{
+		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
+	}
+	FORCEINLINE bool InputInt(const char* label, uint16* v, ImGuiInputTextFlags flags = 0)
+	{
+		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
+	}
+	FORCEINLINE bool InputInt(const char* label, uint32* v, ImGuiInputTextFlags flags = 0)
+	{
+		return InputInt(FImGui::GetCurrentTickContext(), label, v, flags);
+	}
+	FORCEINLINE bool InputFloat(const char* label, float* v, const char* format = "%.3f", ImGuiInputTextFlags flags = 0)
+	{
+		return InputFloat(FImGui::GetCurrentTickContext(), label, v, format, flags);
 	}
 	FORCEINLINE bool InputDouble(const char* label, double* v, const char* format = "%.6f", ImGuiInputTextFlags flags = 0)
 	{
