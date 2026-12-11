@@ -1297,6 +1297,8 @@ namespace FImGui
 		const ImGuiStyle& style = g.Style;
 		FMargin ContentPadding = FMargin(style.FramePadding.x, style.FramePadding.y, style.FramePadding.x, style.FramePadding.y);
 
+		const bool bHasValidRange = (p_min && p_max && (*p_min != *p_max));
+
 		ImRect frame_bb{};
 		bool hovered = false;
 		bool value_changed = false;
@@ -1390,7 +1392,29 @@ namespace FImGui
 
 				if (ImAbs(ImGui::GetIO().MouseWheel) > KINDA_SMALL_NUMBER && ImGui::IsMouseHoveringRect(rect_min, rect_max))
 				{
-					T new_value = (ImGui::GetIO().MouseWheel > 0.f ? (*p_data + v_speed) : (*p_data - v_speed));
+					T new_value = *p_data;
+					if constexpr (std::is_integral_v<T>)
+					{
+						if (ImGui::GetIO().MouseWheel > 0.f)
+						{
+							if (!FMath::AddAndCheckForOverflow(*p_data, v_speed, new_value))
+							{
+								new_value = std::numeric_limits<T>::max();
+							}
+						}
+						else //if (ImGui::GetIO().MouseWheel < 0.f)
+						{
+							if (!FMath::SubtractAndCheckForOverflow(*p_data, v_speed, new_value))
+							{
+								new_value = std::numeric_limits<T>::min();
+							}
+						}
+					}
+					else
+					{
+						new_value = (ImGui::GetIO().MouseWheel > 0.f ? (*p_data + v_speed) : (*p_data - v_speed));
+					}
+
 					if (clamp_enabled)
 					{
 						new_value = ImClamp(new_value, *p_min, *p_max);
@@ -1413,7 +1437,7 @@ namespace FImGui
 			}
 
 			// Drag behavior
-			value_changed = ImGui::DragBehavior(id, data_type, p_data, v_speed, p_min, p_max, format, flags);
+			value_changed = ImGui::DragBehavior(id, data_type, p_data, v_speed, bHasValidRange ? p_min : nullptr, bHasValidRange ? p_max : nullptr, format, flags);
 			if (value_changed)
 				ImGui::MarkItemEdited(id);
 		}
@@ -1429,7 +1453,7 @@ namespace FImGui
 		DrawSlateBrush(TickContext, *BackgroundBrush, frame_bb.Min, frame_bb.Max, {}, IsItemHighlighted() ? ImGui::GetColorU32(ImGuiCol_NavCursor) : TOptional<ImU32>{});
 
 		// draw fill
-		if (p_min && p_max && (*p_min != *p_max))
+		if (bHasValidRange)
 		{
 			const FSlateBrush* FillBrush = bActive ? &SpinBoxStyle.ActiveFillBrush : (hovered ? &SpinBoxStyle.HoveredFillBrush : &SpinBoxStyle.InactiveFillBrush);
 			if (hovered && !FillBrush->IsSet())
