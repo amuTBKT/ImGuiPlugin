@@ -182,6 +182,8 @@ namespace ImGuiUtils
 			EMouseCursor::Default,
 			EMouseCursor::Default,
 			EMouseCursor::SlashedCircle,
+			EMouseCursor::GrabHand,
+			EMouseCursor::GrabHandClosed,
 		};
 		static_assert(UE_ARRAY_COUNT(ImGuiToSlateCursor) == ImGuiMouseCursor_COUNT);
 

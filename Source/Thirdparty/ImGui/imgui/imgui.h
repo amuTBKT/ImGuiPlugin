@@ -2108,6 +2108,10 @@ enum ImGuiMouseCursor_
     ImGuiMouseCursor_Wait,              // When waiting for something to process/load.
     ImGuiMouseCursor_Progress,          // When waiting for something to process/load, but application is still interactive.
     ImGuiMouseCursor_NotAllowed,        // When hovering something with disallowed interaction. Usually a crossed circle.
+// [amu_mhr] BEGIN: Added mouse cursors
+    ImGuiMouseCursor_GrabHand,          // When hovering something which can be dragged.
+    ImGuiMouseCursor_GrabHandClosed,    // When drag drop is active.
+// [amu_mhr] END: Added mouse cursors
     ImGuiMouseCursor_COUNT
 };
 

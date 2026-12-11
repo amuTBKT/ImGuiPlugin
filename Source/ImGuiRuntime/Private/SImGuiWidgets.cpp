@@ -693,7 +693,7 @@ FCursorReply SImGuiWidgetBase::OnCursorQuery(const FGeometry& WidgetGeometry, co
 	ImGuiIO& IO = m_ImGuiContext->IO;
 	if (!IO.WantCaptureMouse)
 	{
-		return FCursorReply::Unhandled();
+		return FCursorReply::Cursor(EMouseCursor::Default);
 	}
 
 	return (m_CachedImGuiCursor == ImGuiMouseCursor_None) ? FCursorReply::Cursor(EMouseCursor::None) : FCursorReply::Cursor(ImGuiUtils::ImGuiToUnrealCursor(m_CachedImGuiCursor));
